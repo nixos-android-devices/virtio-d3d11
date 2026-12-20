@@ -1,0 +1,64 @@
+diff --git a/dxbc/dxbc_signature.h b/dxbc/dxbc_signature.h
+index ef53480..efe47e8 100644
+--- a/dxbc/dxbc_signature.h
++++ b/dxbc/dxbc_signature.h
+@@ -134,6 +134,7 @@ public:
+     switch (m_scalarType) {
+       case ir::ScalarType::eMinI16: return ir::ScalarType::eI32;
+       case ir::ScalarType::eMinU16: return ir::ScalarType::eU32;
++      case ir::ScalarType::eMinF10:
+       case ir::ScalarType::eMinF16: return ir::ScalarType::eF32;
+       default: return m_scalarType;
+     }
+diff --git a/ir/ir_disasm.cpp b/ir/ir_disasm.cpp
+index 93a4103..6ceedab 100644
+--- a/ir/ir_disasm.cpp
++++ b/ir/ir_disasm.cpp
+@@ -315,6 +315,7 @@ void Disassembler::disassembleOperandLiteral(std::ostream& stream, const Op& op,
+       case ScalarType::eU64: stream << uint64_t(operand); return;
+ 
+       case ScalarType::eF16: stream << float(float16_t(operand)); return;
++      case ScalarType::eMinF10:
+       case ScalarType::eMinF16:
+       case ScalarType::eF32: stream << float(operand); return;
+       case ScalarType::eF64: stream << double(operand); return;
+diff --git a/ir/ir_utils.cpp b/ir/ir_utils.cpp
+index 2adc68e..c930c08 100644
+--- a/ir/ir_utils.cpp
++++ b/ir/ir_utils.cpp
+@@ -74,6 +74,7 @@ ScalarType normalizeTypeForConsume(ScalarType type) {
+   switch (type) {
+     case ScalarType::eF16:
+     case ScalarType::eF32:
++    case ScalarType::eMinF10:
+     case ScalarType::eMinF16:
+       return ScalarType::eF32;
+ 
+@@ -152,6 +153,7 @@ Op convertConstant(const Op& op, BasicType dstType) {
+           return normalizeConstantLiteral<uint64_t>(src);
+         case ScalarType::eF16:
+           return normalizeConstantLiteral<float16_t>(src);
++        case ScalarType::eMinF10:
+         case ScalarType::eMinF16:
+         case ScalarType::eF32:
+           return normalizeConstantLiteral<float>(src);
+@@ -188,6 +190,7 @@ Op convertConstant(const Op& op, BasicType dstType) {
+           return Operand(uint64_t(normalizedInt));
+         case ScalarType::eF16:
+           return Operand(float16_t(normalizedFloat));
++        case ScalarType::eMinF10:
+         case ScalarType::eMinF16:
+         case ScalarType::eF32:
+           return Operand(float(normalizedFloat));
+diff --git a/ir/ir_utils.h b/ir/ir_utils.h
+index c9366e4..d95e160 100644
+--- a/ir/ir_utils.h
++++ b/ir/ir_utils.h
+@@ -172,6 +172,7 @@ SsaDef makeTypedConstant(Builder& builder, BasicType type, T value) {
+       case ScalarType::eI32:  return Operand(int32_t(value));
+       case ScalarType::eI64:  return Operand(int64_t(value));
+       case ScalarType::eF16:  return Operand(util::float16_t(value));
++      case ScalarType::eMinF10:
+       case ScalarType::eMinF16:
+       case ScalarType::eF32:  return Operand(float(value));
+       case ScalarType::eF64:  return Operand(double(value));

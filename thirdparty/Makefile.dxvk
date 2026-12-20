@@ -3,6 +3,9 @@ GLSLANG ?= glslangValidator
 GLSL_ARGS = --quiet --target-env vulkan1.3
 
 DXVK_PATH := thirdparty/dxvk
+DXBC_SPIRV_DIR := $(DXVK_PATH)/subprojects/dxbc-spirv
+DXBC_SPIRV_PATCH := thirdparty/dxbc-spirv-emin10.patch
+DXBC_SPIRV_STAMP := build/dxbc-spirv-emin10.stamp
 DXVK_DEFINES := \
     DXBC_SPV_ENABLE_SM3 \
     DXBC_SPV_ENABLE_SM5 \
@@ -26,10 +29,20 @@ DXVK_INCLUDES := \
 
 COMMON_FLAGS+=$(addprefix -I,$(DXVK_INCLUDES)) $(addprefix -D,$(DXVK_DEFINES))
 
-DXVK_GIT_VERSION=$(shell git -C $(DXVK_PATH) describe --dirty=+)
+DXVK_GIT_VERSION=$(shell git -C $(DXVK_PATH) describe --always --dirty=+)-$(shell git -C $(DXVK_PATH)/subprojects/dxbc-spirv describe --always --dirty=+)
 DXVK_TARGET=$(PREFIX)
 DXVK_COMPILER=$(CC)
 DXVK_COMPILER_VERSION=$(shell $(CC) --version | head -1)
+
+$(DXBC_SPIRV_STAMP): $(DXBC_SPIRV_PATCH)
+	@mkdir -p $(dir $@)
+	@if git -C $(DXBC_SPIRV_DIR) apply --reverse --check $(abspath $(DXBC_SPIRV_PATCH)) >/dev/null 2>&1; then \
+		echo "dxbc-spirv eMinF10 patch already applied"; \
+	else \
+		git -C $(DXBC_SPIRV_DIR) apply $(abspath $(DXBC_SPIRV_PATCH)); \
+	fi
+	@touch $@
+
 
 UTIL_SRC := \
     src/util/util_env.cpp \
@@ -280,11 +293,11 @@ build/dxvk-d3d11.a: $(D3D11_OBJS)
 build/dxvk-dxgi.a: $(DXGI_OBJS)
 	$(AR) rcs $@ $^
 
-build/%.o: $(DXVK_PATH)/%.cpp $(DXVK_SHADER_HEADERS) build/version.h build/buildenv.h | build
+build/%.o: $(DXVK_PATH)/%.cpp $(DXVK_SHADER_HEADERS) | build build/version.h build/buildenv.h $(DXBC_SPIRV_STAMP)
 	@mkdir -p $(dir $@)
 	$(CXX) $(COMMON_FLAGS) $(CXXFLAGS) -c -o $@ $<
 
-build/%.o: $(DXVK_PATH)/%.c $(DXVK_SHADER_HEADERS) build/version.h build/buildenv.h | build
+build/%.o: $(DXVK_PATH)/%.c $(DXVK_SHADER_HEADERS) | build build/version.h build/buildenv.h $(DXBC_SPIRV_STAMP)
 	@mkdir -p $(dir $@)
 	$(CC) $(COMMON_FLAGS) $(CFLAGS) -c -o $@ $<
 

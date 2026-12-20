@@ -592,36 +592,46 @@ tritonDiscard(D3D10DDI_HDEVICE hDevice, D3D11DDI_HANDLETYPE HandleType,
 {
     TR_TRACE();
     PTRITON_DEVICE pD = (PTRITON_DEVICE)(hDevice.pDrvPrivate);
-    if (!pD || !hResourceOrView) return;
-    /* D3D11.1 DiscardView/Resource ignore the rect array. */
-    (void)pRects; (void)NumRects;
+    if (!pD || !pD->pCtx1 || !hResourceOrView) return;
+    /* D3D11.1 pfnDiscard handles DiscardResource, DiscardView, and
+     * DiscardView1(pView, pRects, NumRects). When pRects != NULL, pixels
+     * outside pRects must be preserved (and NumRects == 0 discards nothing).
+     * Never downgrade a partial or empty discard into a full discard. */
     if (HandleType == D3D10DDI_HT_RESOURCE) {
+        if (pRects != NULL || NumRects != 0) return;
         PTRITON_RESOURCE r = (PTRITON_RESOURCE)(hResourceOrView);
         if (r && r->pResource)
             ID3D11DeviceContext1_DiscardResource(pD->pCtx1, r->pResource);
     } else {
+        if ((pRects != NULL && NumRects == 0) || (pRects == NULL && NumRects != 0))
+            return;
+        ID3D11View *pView = NULL;
         switch (HandleType) {
         case D3D10DDI_HT_SHADERRESOURCEVIEW: {
             PTRITON_SRVIEW v = (PTRITON_SRVIEW)(hResourceOrView);
-            if (v && v->pSRV) ID3D11DeviceContext1_DiscardView(pD->pCtx1, (ID3D11View *)v->pSRV);
+            pView = v ? (ID3D11View *)v->pSRV : NULL;
             break;
         }
         case D3D10DDI_HT_RENDERTARGETVIEW: {
             PTRITON_RTVIEW v = (PTRITON_RTVIEW)(hResourceOrView);
-            if (v && v->pRTV) ID3D11DeviceContext1_DiscardView(pD->pCtx1, (ID3D11View *)v->pRTV);
+            pView = v ? (ID3D11View *)v->pRTV : NULL;
             break;
         }
         case D3D10DDI_HT_DEPTHSTENCILVIEW: {
             PTRITON_DSVIEW v = (PTRITON_DSVIEW)(hResourceOrView);
-            if (v && v->pDSV) ID3D11DeviceContext1_DiscardView(pD->pCtx1, (ID3D11View *)v->pDSV);
+            pView = v ? (ID3D11View *)v->pDSV : NULL;
             break;
         }
         case D3D11DDI_HT_UNORDEREDACCESSVIEW: {
             PTRITON_UAVIEW v = (PTRITON_UAVIEW)(hResourceOrView);
-            if (v && v->pUAV) ID3D11DeviceContext1_DiscardView(pD->pCtx1, (ID3D11View *)v->pUAV);
+            pView = v ? (ID3D11View *)v->pUAV : NULL;
             break;
         }
         default: break;
+        }
+        if (pView) {
+            ID3D11DeviceContext1_DiscardView1(pD->pCtx1, pView,
+                                              (const D3D11_RECT *)pRects, NumRects);
         }
     }
 }

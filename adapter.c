@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <io.h>
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -20,20 +21,61 @@
 #include "device.h"
 
 #define NO_DEBUG
-#define MIN_LOG_LEVEL LOG_LEVEL_ERROR
+#define MIN_LOG_LEVEL LOG_LEVEL_DEBUG
 
 static void print_log_raw(const char *line) {
     OutputDebugStringA(line);
 
     static FILE *out = NULL;
     if (out == NULL) {
-        out = fopen("C:\\dx11um_log.txt", "a+");
+        /* DWM runs as DWM-1 and cannot create files in the drive root, so try
+         * the shared temp directory first, then the root, then %TEMP%. */
+        out = fopen("C:\\Windows\\Temp\\dx11um_log.txt", "a+");
+        if (out == NULL) {
+            out = fopen("C:\\dx11um_log.txt", "a+");
+        }
+        if (out == NULL) {
+            char temp_path[MAX_PATH];
+            DWORD len = GetTempPathA(ARRAY_SIZE(temp_path), temp_path);
+            if (len != 0 && len < ARRAY_SIZE(temp_path)) {
+                char temp_file[MAX_PATH];
+                snprintf(temp_file, sizeof(temp_file), "%sdx11um_log.txt", temp_path);
+                out = fopen(temp_file, "a+");
+            }
+        }
     }
 
     if (out != NULL) {
         fwrite(line, strlen(line), 1, out);
         fflush(out);
+        /* A guest bugcheck (SEA) resets the VM before Windows flushes the OS
+         * file cache, so the lines just before the crash are normally lost.
+         * Force them to disk for lifecycle and failure markers, or for every
+         * line when VIRTIO_WDDM_FSYNC is set. */
+        if (getenv("VIRTIO_WDDM_FSYNC") != NULL ||
+            strstr(line, "DLL loaded") != NULL ||
+            strstr(line, "DLL unloading") != NULL ||
+            strstr(line, "load_icd") != NULL ||
+            strstr(line, "create_device") != NULL ||
+            strstr(line, "failed") != NULL ||
+            strstr(line, "ERROR") != NULL) {
+            _commit(_fileno(out));
+        }
     }
+}
+
+static void umd_dll_unloading(void) {
+    virtio_wddm_log(__FILE__, __LINE__, LOG_LEVEL_INFO, "INFO", "DLL unloading pid=%lu", (unsigned long)GetCurrentProcessId());
+}
+
+__attribute__((constructor)) static void umd_dll_loaded(void) {
+    HMODULE self = NULL;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&umd_dll_loaded, &self);
+    char exe_path[MAX_PATH] = { 0 };
+    GetModuleFileNameA(NULL, exe_path, sizeof(exe_path));
+    virtio_wddm_log(__FILE__, __LINE__, LOG_LEVEL_INFO, "INFO", "DLL loaded base=%p pid=%lu exe=%s",
+                    self, (unsigned long)GetCurrentProcessId(), exe_path);
+    atexit(umd_dll_unloading);
 }
 
 void virtio_wddm_log(const char *file, int line, __Log_Level level, const char *label, const char *format, ...) {
@@ -85,6 +127,7 @@ extern int __cdecl DXVK_umd_log_output(const char *line) {
 }
 
 extern void triton_log_raw(const char *line) {
+    print_log_raw(line);
 }
 #else
 extern int __cdecl DXVK_umd_log_output(const char *line) {
@@ -147,6 +190,7 @@ static void dump_capsets(char *buf, size_t len, VIRTIO_WDDM_CapsetMask mask) {
 
 __attribute__((visibility("default"))) HRESULT APIENTRY OpenAdapter10_2(D3D10DDIARG_OPENADAPTER* pArgs) {
     TRACE();
+    INFO("%s: enter", __FUNCTION__);
     VIRTIO_WDDM_AdapterInfo adapter_info_priv = { 0 };
     D3DDDICB_QUERYADAPTERINFO query_adapter_info = {
         .pPrivateDriverData = &adapter_info_priv,
@@ -154,6 +198,9 @@ __attribute__((visibility("default"))) HRESULT APIENTRY OpenAdapter10_2(D3D10DDI
     };
 
     HRESULT hr = pArgs->pAdapterCallbacks->pfnQueryAdapterInfoCb(pArgs->hRTAdapter.handle, &query_adapter_info);
+    INFO("%s: query hr=0x%08lx tag=0x%llx capsets=0x%llx drm_context=%u", __FUNCTION__, hr,
+         (unsigned long long)adapter_info_priv.tag, (unsigned long long)adapter_info_priv.capset_mask,
+         adapter_info_priv.drm_context);
     if (FAILED(hr)) {
         return hr;
     };

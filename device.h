@@ -17,8 +17,6 @@
     X(DestroyImage) \
     X(BindImageMemory2) \
     X(GetImageMemoryRequirements2) \
-    X(GetImageDrmFormatModifierPropertiesEXT) \
-    X(GetSemaphoreWin32HandleKHR) \
     X(GetMemoryWin32HandleKHR)
 
 typedef struct {
@@ -50,6 +48,10 @@ typedef struct {
     VK_INSTANCE_FUNCTION_LIST
     VK_DEVICE_FUNCTION_LIST
 #undef X
+    /* Optional: not every ICD implements VK_KHR_external_semaphore_win32
+     * (turnip's vdrm WDDM backend does not). Without it the present fence
+     * export is skipped; device creation does not depend on it. */
+    PFN_vkGetSemaphoreWin32HandleKHR vk_GetSemaphoreWin32HandleKHR;
 } VIRTIO_WDDM_Device;
 
 SIZE_T APIENTRY virtio_wddm_calc_device_size(D3D10DDI_HADAPTER hAdapter, const D3D10DDIARG_CALCPRIVATEDEVICESIZE *pArgs);

@@ -29,7 +29,7 @@ DXGI_FORMAT_R8G8B8A8_UNORM_SRGB => VK_FORMAT_R8G8B8A8_SRGB => PIPE_FORMAT_R8G8B8
 */
 
 static HRESULT virtio_wddm_sync_with_present_context(VIRTIO_WDDM_Device *device) {
-    uint64_t value = atomic_fetch_add_explicit((volatile uint64_t *) &device->base.presentFenceValue, 1, memory_order_acq_rel);
+    uint64_t value = __atomic_fetch_add(&device->base.presentFenceValue, 1, __ATOMIC_ACQ_REL);
 
     HRESULT hr = ID3D11DeviceContext4_Signal(device->base.pCtx4, device->base.pPresentFence, value);
     if (FAILED(hr)) {
@@ -39,31 +39,39 @@ static HRESULT virtio_wddm_sync_with_present_context(VIRTIO_WDDM_Device *device)
 
     DXVK_IDXGIVkInteropDevice1_FlushRenderingCommands(device->dxvk_interop);
 
-#if 0
-    HANDLE event = CreateEventA(NULL, true, false, NULL);
-    hr = ID3D11Fence_SetEventOnCompletion(device->base.pPresentFence, value, event);
-    if (FAILED(hr)) {
-        ERROR("%s: Failed to set event on present fence completion: 0x%08lx", __FUNCTION__, hr);
-        return hr;
+    if (device->present.fence != 0) {
+        // NOTE: the following requires IDXGIVkInteropDevice1::FlushRenderingCommands
+        // because pfnPresentCb waits for pfnSignalSychronizationObjectFromGpu to be submitted to
+        // kernel with the internal dxgkrnl lock taken
+        D3DDDICB_WAITFORSYNCHRONIZATIONOBJECTFROMGPU wait = {
+            .hContext = device->present.context,
+            .ObjectCount = 1,
+            .ObjectHandleArray = &device->present.fence,
+            .MonitoredFenceValueArray = &value,
+        };
+        hr = device->base.KTCallbacks.pfnWaitForSynchronizationObjectFromGpuCb(device->base.hRTDevice.handle, &wait);
+        if (FAILED(hr)) {
+            ERROR("%s: Failed to wait from gpu: 0x%08lx", __FUNCTION__, hr);
+            return hr;
+        }
+    } else {
+        /* The public wingpu Mesa branch has no Win32 external-semaphore export, and this
+         * virtio-gpu WDDM miniport has no monitored-fence scheduler, so there is no KMT
+         * sync object to hand pfnWaitForSynchronizationObjectFromGpuCb. Wait on the
+         * DXVK/D3D11 fence itself instead (vkWaitSemaphores); pfnPresentCb then runs after
+         * the present fence value completed. */
+        HANDLE event = CreateEventA(NULL, TRUE, FALSE, NULL);
+        if (event == NULL)
+            return E_OUTOFMEMORY;
+        hr = ID3D11Fence_SetEventOnCompletion(device->base.pPresentFence, value, event);
+        if (SUCCEEDED(hr))
+            WaitForSingleObject(event, INFINITE);
+        CloseHandle(event);
+        if (FAILED(hr)) {
+            ERROR("%s: Failed to wait for present fence: 0x%08lx", __FUNCTION__, hr);
+            return hr;
+        }
     }
-
-    WaitForSingleObject(event, INFINITE);
-#else
-    // NOTE: the following requires IDXGIVkInteropDevice1::FlushRenderingCommands
-    // because pfnPresentCb waits for pfnSignalSychronizationObjectFromGpu to be submitted to
-    // kernel with the internal dxgkrnl lock taken
-    D3DDDICB_WAITFORSYNCHRONIZATIONOBJECTFROMGPU wait = {
-        .hContext = device->present.context,
-        .ObjectCount = 1,
-        .ObjectHandleArray = &device->present.fence,
-        .MonitoredFenceValueArray = &value,
-    };
-    hr = device->base.KTCallbacks.pfnWaitForSynchronizationObjectFromGpuCb(device->base.hRTDevice.handle, &wait);
-    if (FAILED(hr)) {
-        ERROR("%s: Failed to wait from gpu: 0x%08lx", __FUNCTION__, hr);
-        return hr;
-    }
-#endif
 #if 1
     device->base.pUMCallbacks->pfnPerformAmortizedProcessingCb(device->base.hRTCoreLayer);
 #endif

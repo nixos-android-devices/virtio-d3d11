@@ -435,10 +435,10 @@ static HRESULT open_shared_vk_image(VIRTIO_WDDM_Device *device, const D3D10DDIAR
 static inline unsigned dxgi_to_virgl_format(DXGI_FORMAT format) {
     // FIXME: host support for formats here is quite limited, see gbm_to_vk_conversions in virglrenderer/src/vrend/vrend_venus_interop.c
     switch (format) {
-        // case DXGI_FORMAT_R32G32B32A32_TYPELESS: return VIRGL_FORMAT_R32G32B32A32_UNORM;
-        // case DXGI_FORMAT_R32G32B32A32_FLOAT:    return VIRGL_FORMAT_R32G32B32A32_FLOAT;
-        // case DXGI_FORMAT_R32G32B32A32_UINT:     return VIRGL_FORMAT_R32G32B32A32_UINT;
-        // case DXGI_FORMAT_R32G32B32A32_SINT:     return VIRGL_FORMAT_R32G32B32A32_SINT;
+        case DXGI_FORMAT_R32G32B32A32_TYPELESS: return VIRGL_FORMAT_R32G32B32A32_FLOAT;
+        case DXGI_FORMAT_R32G32B32A32_FLOAT:    return VIRGL_FORMAT_R32G32B32A32_FLOAT;
+        case DXGI_FORMAT_R32G32B32A32_UINT:     return VIRGL_FORMAT_R32G32B32A32_FLOAT;
+        case DXGI_FORMAT_R32G32B32A32_SINT:     return VIRGL_FORMAT_R32G32B32A32_FLOAT;
 
         // case DXGI_FORMAT_R32G32B32_TYPELESS:    return VIRGL_FORMAT_R32G32B32_UNORM;
         // case DXGI_FORMAT_R32G32B32_FLOAT:       return VIRGL_FORMAT_R32G32B32_FLOAT;
@@ -452,18 +452,58 @@ static inline unsigned dxgi_to_virgl_format(DXGI_FORMAT format) {
         case DXGI_FORMAT_R16G16B16A16_SNORM:    return VIRGL_FORMAT_R16G16B16A16_UNORM;
         case DXGI_FORMAT_R16G16B16A16_SINT:     return VIRGL_FORMAT_R16G16B16A16_UNORM;
 
+        case DXGI_FORMAT_R32G32_TYPELESS:       return VIRGL_FORMAT_R32G32_FLOAT;
+        case DXGI_FORMAT_R32G32_FLOAT:          return VIRGL_FORMAT_R32G32_FLOAT;
+        case DXGI_FORMAT_R32G32_UINT:           return VIRGL_FORMAT_R32G32_FLOAT;
+        case DXGI_FORMAT_R32G32_SINT:           return VIRGL_FORMAT_R32G32_FLOAT;
+
         case DXGI_FORMAT_R10G10B10A2_TYPELESS:  return VIRGL_FORMAT_R10G10B10A2_UNORM;
         case DXGI_FORMAT_R10G10B10A2_UNORM:     return VIRGL_FORMAT_R10G10B10A2_UNORM;
         case DXGI_FORMAT_R10G10B10A2_UINT:      return VIRGL_FORMAT_R10G10B10A2_UNORM;
 
-        // case DXGI_FORMAT_R11G11B10_FLOAT:       return VIRGL_FORMAT_R11G11B10_FLOAT;
+        case DXGI_FORMAT_R11G11B10_FLOAT:       return VIRGL_FORMAT_R11G11B10_FLOAT;
 
         case DXGI_FORMAT_R8G8B8A8_TYPELESS:     return VIRGL_FORMAT_R8G8B8A8_UNORM;
         case DXGI_FORMAT_R8G8B8A8_UNORM:        return VIRGL_FORMAT_R8G8B8A8_UNORM;
-        case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB:   return VIRGL_FORMAT_B8G8R8A8_UNORM;
+        case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB:   return VIRGL_FORMAT_R8G8B8A8_UNORM;
         case DXGI_FORMAT_R8G8B8A8_UINT:         return VIRGL_FORMAT_R8G8B8A8_UNORM;
         case DXGI_FORMAT_R8G8B8A8_SNORM:        return VIRGL_FORMAT_R8G8B8A8_UNORM;
         case DXGI_FORMAT_R8G8B8A8_SINT:         return VIRGL_FORMAT_R8G8B8A8_UNORM;
+
+        case DXGI_FORMAT_R16G16_TYPELESS:       return VIRGL_FORMAT_R16G16_UNORM;
+        case DXGI_FORMAT_R16G16_FLOAT:          return VIRGL_FORMAT_R16G16_FLOAT;
+        case DXGI_FORMAT_R16G16_UNORM:          return VIRGL_FORMAT_R16G16_UNORM;
+        case DXGI_FORMAT_R16G16_UINT:           return VIRGL_FORMAT_R16G16_UNORM;
+        case DXGI_FORMAT_R16G16_SNORM:          return VIRGL_FORMAT_R16G16_UNORM;
+        case DXGI_FORMAT_R16G16_SINT:           return VIRGL_FORMAT_R16G16_UNORM;
+
+        case DXGI_FORMAT_R32_TYPELESS:          return VIRGL_FORMAT_R32_FLOAT;
+        case DXGI_FORMAT_R32_FLOAT:             return VIRGL_FORMAT_R32_FLOAT;
+        case DXGI_FORMAT_R32_UINT:              return VIRGL_FORMAT_R32_FLOAT;
+        case DXGI_FORMAT_R32_SINT:              return VIRGL_FORMAT_R32_FLOAT;
+
+        case DXGI_FORMAT_R8G8_TYPELESS:         return VIRGL_FORMAT_R8G8_UNORM;
+        case DXGI_FORMAT_R8G8_UNORM:            return VIRGL_FORMAT_R8G8_UNORM;
+        case DXGI_FORMAT_R8G8_UINT:             return VIRGL_FORMAT_R8G8_UNORM;
+        case DXGI_FORMAT_R8G8_SNORM:            return VIRGL_FORMAT_R8G8_UNORM;
+        case DXGI_FORMAT_R8G8_SINT:             return VIRGL_FORMAT_R8G8_UNORM;
+
+        case DXGI_FORMAT_R16_TYPELESS:          return VIRGL_FORMAT_R16_UNORM;
+        case DXGI_FORMAT_R16_FLOAT:             return VIRGL_FORMAT_R16_FLOAT;
+        case DXGI_FORMAT_R16_UNORM:             return VIRGL_FORMAT_R16_UNORM;
+        case DXGI_FORMAT_R16_UINT:              return VIRGL_FORMAT_R16_UNORM;
+        case DXGI_FORMAT_R16_SNORM:             return VIRGL_FORMAT_R16_UNORM;
+        case DXGI_FORMAT_R16_SINT:              return VIRGL_FORMAT_R16_UNORM;
+
+        case DXGI_FORMAT_R8_TYPELESS:           return VIRGL_FORMAT_R8_UNORM;
+        case DXGI_FORMAT_R8_UNORM:              return VIRGL_FORMAT_R8_UNORM;
+        case DXGI_FORMAT_R8_UINT:               return VIRGL_FORMAT_R8_UNORM;
+        case DXGI_FORMAT_R8_SNORM:              return VIRGL_FORMAT_R8_UNORM;
+        case DXGI_FORMAT_R8_SINT:               return VIRGL_FORMAT_R8_UNORM;
+        case DXGI_FORMAT_A8_UNORM:              return VIRGL_FORMAT_A8_UNORM;
+
+        case DXGI_FORMAT_B5G6R5_UNORM:          return VIRGL_FORMAT_B5G6R5_UNORM;
+        case DXGI_FORMAT_B5G5R5A1_UNORM:        return VIRGL_FORMAT_B5G5R5A1_UNORM;
 
         case DXGI_FORMAT_B8G8R8A8_UNORM:        return VIRGL_FORMAT_B8G8R8A8_UNORM;
         case DXGI_FORMAT_B8G8R8X8_UNORM:        return VIRGL_FORMAT_B8G8R8X8_UNORM;
@@ -483,10 +523,19 @@ static inline unsigned dxgi_to_virgl_format(DXGI_FORMAT format) {
 
 static inline DXGI_FORMAT virgl_to_dxgi_format(unsigned format) {
     switch (format) {
+        case VIRGL_FORMAT_R32G32B32A32_FLOAT: return DXGI_FORMAT_R32G32B32A32_FLOAT;
+        case VIRGL_FORMAT_R32G32_FLOAT:       return DXGI_FORMAT_R32G32_FLOAT;
+        case VIRGL_FORMAT_R32_FLOAT:          return DXGI_FORMAT_R32_FLOAT;
+
         case VIRGL_FORMAT_R16G16B16A16_FLOAT: return DXGI_FORMAT_R16G16B16A16_FLOAT;
         case VIRGL_FORMAT_R16G16B16A16_UNORM: return DXGI_FORMAT_R16G16B16A16_UNORM;
+        case VIRGL_FORMAT_R16G16_FLOAT:       return DXGI_FORMAT_R16G16_FLOAT;
+        case VIRGL_FORMAT_R16G16_UNORM:       return DXGI_FORMAT_R16G16_UNORM;
+        case VIRGL_FORMAT_R16_FLOAT:          return DXGI_FORMAT_R16_FLOAT;
+        case VIRGL_FORMAT_R16_UNORM:          return DXGI_FORMAT_R16_UNORM;
 
         case VIRGL_FORMAT_R10G10B10A2_UNORM:  return DXGI_FORMAT_R10G10B10A2_UNORM;
+        case VIRGL_FORMAT_R11G11B10_FLOAT:    return DXGI_FORMAT_R11G11B10_FLOAT;
 
         case VIRGL_FORMAT_R8G8B8A8_UNORM:     return DXGI_FORMAT_R8G8B8A8_UNORM;
         case VIRGL_FORMAT_R8G8B8A8_SRGB:      return DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
@@ -495,8 +544,11 @@ static inline DXGI_FORMAT virgl_to_dxgi_format(unsigned format) {
         case VIRGL_FORMAT_B8G8R8X8_UNORM:     return DXGI_FORMAT_B8G8R8X8_UNORM;
         case VIRGL_FORMAT_B8G8R8X8_SRGB:      return DXGI_FORMAT_B8G8R8X8_UNORM_SRGB;
 
+        case VIRGL_FORMAT_B5G6R5_UNORM:       return DXGI_FORMAT_B5G6R5_UNORM;
+        case VIRGL_FORMAT_B5G5R5A1_UNORM:     return DXGI_FORMAT_B5G5R5A1_UNORM;
         case VIRGL_FORMAT_B4G4R4A4_UNORM:     return DXGI_FORMAT_B4G4R4A4_UNORM;
 
+        case VIRGL_FORMAT_R8G8_UNORM:         return DXGI_FORMAT_R8G8_UNORM;
         case VIRGL_FORMAT_R8_UNORM:           return DXGI_FORMAT_R8_UNORM;
         case VIRGL_FORMAT_A8_UNORM:           return DXGI_FORMAT_A8_UNORM;
 
@@ -526,6 +578,10 @@ static inline unsigned dxgi_format_bytes_per_pixel(DXGI_FORMAT format) {
         case DXGI_FORMAT_R16G16B16A16_UINT:     return 8;
         case DXGI_FORMAT_R16G16B16A16_SNORM:    return 8;
         case DXGI_FORMAT_R16G16B16A16_SINT:     return 8;
+        case DXGI_FORMAT_R32G32_TYPELESS:       return 8;
+        case DXGI_FORMAT_R32G32_FLOAT:          return 8;
+        case DXGI_FORMAT_R32G32_UINT:           return 8;
+        case DXGI_FORMAT_R32G32_SINT:           return 8;
 
         case DXGI_FORMAT_R10G10B10A2_TYPELESS:  return 4;
         case DXGI_FORMAT_R10G10B10A2_UNORM:     return 4;
@@ -540,6 +596,19 @@ static inline unsigned dxgi_format_bytes_per_pixel(DXGI_FORMAT format) {
         case DXGI_FORMAT_R8G8B8A8_SNORM:        return 4;
         case DXGI_FORMAT_R8G8B8A8_SINT:         return 4;
 
+        case DXGI_FORMAT_R16G16_TYPELESS:       return 4;
+        case DXGI_FORMAT_R16G16_FLOAT:          return 4;
+        case DXGI_FORMAT_R16G16_UNORM:          return 4;
+        case DXGI_FORMAT_R16G16_UINT:           return 4;
+        case DXGI_FORMAT_R16G16_SNORM:          return 4;
+        case DXGI_FORMAT_R16G16_SINT:           return 4;
+
+        case DXGI_FORMAT_R32_TYPELESS:          return 4;
+        case DXGI_FORMAT_D32_FLOAT:             return 4;
+        case DXGI_FORMAT_R32_FLOAT:             return 4;
+        case DXGI_FORMAT_R32_UINT:              return 4;
+        case DXGI_FORMAT_R32_SINT:              return 4;
+
         case DXGI_FORMAT_B8G8R8A8_UNORM:        return 4;
         case DXGI_FORMAT_B8G8R8X8_UNORM:        return 4;
         case DXGI_FORMAT_B8G8R8A8_TYPELESS:     return 4;
@@ -547,7 +616,30 @@ static inline unsigned dxgi_format_bytes_per_pixel(DXGI_FORMAT format) {
         case DXGI_FORMAT_B8G8R8X8_TYPELESS:     return 4;
         case DXGI_FORMAT_B8G8R8X8_UNORM_SRGB:   return 4;
 
+        case DXGI_FORMAT_R16_TYPELESS:          return 2;
+        case DXGI_FORMAT_R16_FLOAT:             return 2;
+        case DXGI_FORMAT_D16_UNORM:             return 2;
+        case DXGI_FORMAT_R16_UNORM:             return 2;
+        case DXGI_FORMAT_R16_UINT:              return 2;
+        case DXGI_FORMAT_R16_SNORM:             return 2;
+        case DXGI_FORMAT_R16_SINT:              return 2;
+
+        case DXGI_FORMAT_R8G8_TYPELESS:         return 2;
+        case DXGI_FORMAT_R8G8_UNORM:            return 2;
+        case DXGI_FORMAT_R8G8_UINT:             return 2;
+        case DXGI_FORMAT_R8G8_SNORM:            return 2;
+        case DXGI_FORMAT_R8G8_SINT:             return 2;
+
+        case DXGI_FORMAT_B5G6R5_UNORM:          return 2;
+        case DXGI_FORMAT_B5G5R5A1_UNORM:        return 2;
         case DXGI_FORMAT_B4G4R4A4_UNORM:        return 2;
+
+        case DXGI_FORMAT_R8_TYPELESS:           return 1;
+        case DXGI_FORMAT_R8_UNORM:              return 1;
+        case DXGI_FORMAT_R8_UINT:               return 1;
+        case DXGI_FORMAT_R8_SNORM:              return 1;
+        case DXGI_FORMAT_R8_SINT:               return 1;
+        case DXGI_FORMAT_A8_UNORM:              return 1;
 
         case DXGI_FORMAT_NV12:                  return 4;
         case DXGI_FORMAT_420_OPAQUE:            return 4;
@@ -694,7 +786,13 @@ void APIENTRY virtio_wddm_create_resource(D3D10DDI_HDEVICE hDevice, const D3D11D
      * otherwise */
     bool is_primary = bind_present && pArgs->pPrimaryDesc != NULL;
     bool is_present = bind_present && !is_primary;
-    bool is_shared = !!(pArgs->MiscFlags & D3D10_DDI_RESOURCE_MISC_SHARED);
+    /* The DDI enum reserves the D3D11 sharing bits, but the runtime still
+     * passes them through: SHARED_KEYEDMUTEX (0x100) and SHARED_NTHANDLE
+     * (0x800).  They are shared surfaces and must stay on the blob path,
+     * exactly like the legacy MISC_SHARED bit: a virgl 3D resource cannot
+     * be resolved by the host msm submit. */
+    bool is_shared = !!(pArgs->MiscFlags &
+                        (D3D10_DDI_RESOURCE_MISC_SHARED | 0x100u | 0x800u));
 
     resource->base.IsPresentable = is_primary;
     resource->base.IsShared = is_shared;
@@ -722,7 +820,15 @@ void APIENTRY virtio_wddm_create_resource(D3D10DDI_HDEVICE hDevice, const D3D11D
     D3D11_SUBRESOURCE_DATA *subresource_data = tritonBuildInitData(pArgs);
     HRESULT hr = E_FAIL;
 
-    bool allocate_3d = is_present || is_primary || (is_shared && dxgi_to_virgl_format(resource->base.Format) != VIRGL_FORMAT_NONE);
+    /* Every DDI surface that can appear in a vdrm submission must be a
+     * drm/msm blob: a virgl 3D resource has no host KGSL BO, so the msm
+     * submit BO table cannot resolve it (msm_ccmd_gem_submit EINVAL).  That
+     * includes the runtime-created primary surfaces now: DWM renders
+     * straight into its swapchain back buffer, so a 3D primary poisons the
+     * first composition submit.  VIRTIO_WDDM_PRIMARY_3D=1 restores the old
+     * 3D-primary path for comparison. */
+    bool allocate_3d = is_primary && getenv("VIRTIO_WDDM_PRIMARY_3D") != NULL;
+    bool blob_surface = (is_shared || is_present || is_primary) && !allocate_3d;
 
     INFO("%s: creating %s: %ux%u, format %u, bind %u (%u), misc %u (%u), map %u (%u), usage %u, primary desc %p, 3d %u => %p", __FUNCTION__, resource_type_name(pArgs->ResourceDimension), resource->base.Width, resource->base.Height, pArgs->Format, pArgs->BindFlags, bind, pArgs->MiscFlags, misc, pArgs->MapFlags, cpu_access, pArgs->Usage, pArgs->pPrimaryDesc, allocate_3d, resource);
 
@@ -798,7 +904,7 @@ void APIENTRY virtio_wddm_create_resource(D3D10DDI_HDEVICE hDevice, const D3D11D
         }
 
         return;
-    } else if (is_shared) {
+    } else if (blob_surface) {
         ASSERT(pArgs->ResourceDimension == D3D10DDIRESOURCE_TEXTURE2D);
 
         D3D11_TEXTURE2D_DESC1 desc = {
@@ -831,7 +937,11 @@ void APIENTRY virtio_wddm_create_resource(D3D10DDI_HDEVICE hDevice, const D3D11D
             .pNext = &d3d_create,
             .handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_KMT_BIT,
         };
-        hr = create_shared_vk_image(device, &desc, VK_IMAGE_TILING_OPTIMAL, NULL, &export_info, &resource->memory, &resource->image, &resource->base.hKMAllocation);
+        /* The blob backing is a plain buffer shared with the host and opened
+         * by other processes with the BlobInfo layout, so the image must be
+         * linear; an optimal-tiled image would disagree with both the host's
+         * set_type and the opener's import. */
+        hr = create_shared_vk_image(device, &desc, VK_IMAGE_TILING_LINEAR, NULL, &export_info, &resource->memory, &resource->image, &resource->base.hKMAllocation);
 
         ID3D11Texture2D *tex = NULL;
         hr = DXVK_IDXGIVkInteropDevice1_CreateTexture2DFromVkImage(device->dxvk_interop, &desc, resource->image, &tex);
@@ -1138,29 +1248,38 @@ void virtio_wddm_save_texture_to_ppm(VIRTIO_WDDM_Device *device, VIRTIO_WDDM_Res
     }
 
     {
+        bool is_bgra = desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM
+                    || desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB
+                    || desc.Format == DXGI_FORMAT_B8G8R8A8_TYPELESS
+                    || desc.Format == DXGI_FORMAT_B8G8R8X8_UNORM
+                    || desc.Format == DXGI_FORMAT_B8G8R8X8_UNORM_SRGB
+                    || desc.Format == DXGI_FORMAT_B8G8R8X8_TYPELESS;
         FILE *ppm = fopen(filename, "wb");
-        fprintf(ppm, "P6\n");
-        fprintf(ppm, "%u %u\n", mapped.RowPitch / 4, desc.Height);
-        fprintf(ppm, "255\n");
-        for (size_t y = 0; y < desc.Height; y++) {
-            for (size_t x = 0; x < desc.Width; x++) {
-                union {
-                    uint32_t u32;
-                    struct {
-                        uint8_t r;
-                        uint8_t g;
-                        uint8_t b;
-                        uint8_t a;
-                    } color;
-                } pixel = {
-                    .u32 = *(((uint32_t *) (((uint8_t *) mapped.pData) + y * mapped.RowPitch)) + x),
-                };
-                fwrite(&pixel.color.r, 1, 1, ppm);
-                fwrite(&pixel.color.g, 1, 1, ppm);
-                fwrite(&pixel.color.b, 1, 1, ppm);
+        if (ppm != NULL) {
+            fprintf(ppm, "P6\n");
+            fprintf(ppm, "%u %u\n", desc.Width, desc.Height);
+            fprintf(ppm, "255\n");
+            for (size_t y = 0; y < desc.Height; y++) {
+                for (size_t x = 0; x < desc.Width; x++) {
+                    uint32_t px = *(((uint32_t *) (((uint8_t *) mapped.pData) + y * mapped.RowPitch)) + x);
+                    uint8_t r, g, b;
+                    if (is_bgra) {
+                        b = (uint8_t) (px & 0xff);
+                        g = (uint8_t) ((px >> 8) & 0xff);
+                        r = (uint8_t) ((px >> 16) & 0xff);
+                    } else {
+                        r = (uint8_t) (px & 0xff);
+                        g = (uint8_t) ((px >> 8) & 0xff);
+                        b = (uint8_t) ((px >> 16) & 0xff);
+                    }
+                    uint8_t rgb[3] = { r, g, b };
+                    fwrite(rgb, 3, 1, ppm);
+                }
             }
+            fclose(ppm);
+        } else {
+            ERROR("%s: Failed to open %s for PPM dump", __FUNCTION__, filename);
         }
-        fclose(ppm);
     }
 
     INFO("%s: Saved texture %p (rt %p, km 0x%08x) to %s", __FUNCTION__, resource, resource->base.hRTResource, resource->base.hKMAllocation, filename);

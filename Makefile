@@ -6,6 +6,7 @@ AR=$(PREFIX)-ar
 LD=$(PREFIX)-ld
 OBJCOPY=$(PREFIX)-objcopy
 STRIP=$(PREFIX)-strip
+RC=$(PREFIX)-windres
 
 GCC_MAJOR := $(shell $(CC) -dumpversion | sed 's/[^0-9].*//')
 
@@ -56,8 +57,8 @@ DXVK_LIBS=build/dxvk-d3d11.a build/dxvk-dxgi.a build/dxvk.a
 
 UMD_DLL_OBJS=$(addprefix build/,adapter.o device.o dxgi.o resource.o dxvk.o)
 
-build/$(UMD_NAME).dll: $(UMD_DLL_OBJS) $(UMD_NAME).def $(DXVK_LIBS) build/triton.a | build
-	$(CXX) $(COMMON_FLAGS) -shared -o $@ $(UMD_DLL_OBJS) $(DXVK_LIBS) build/triton.a -Wl,$(UMD_NAME).def $(LDFLAGS)
+build/$(UMD_NAME).dll: $(UMD_DLL_OBJS) build/umd.res $(UMD_NAME).def $(DXVK_LIBS) build/triton.a | build
+	$(CXX) $(COMMON_FLAGS) -shared -o $@ $(UMD_DLL_OBJS) build/umd.res $(DXVK_LIBS) build/triton.a -Wl,$(UMD_NAME).def $(LDFLAGS)
 
 build/dist/$(UMD_NAME).dll build/dist/$(UMD_NAME).debug: build/$(UMD_NAME).dll | build/dist
 	$(OBJCOPY) --only-keep-debug $< build/dist/$(UMD_NAME).debug
@@ -70,6 +71,9 @@ build/%.o: %.c | build
 
 build/%.o: %.cpp | build
 	$(CC) $(COMMON_FLAGS) $(CXXFLAGS) $< -c -o $@
+
+build/%.res: %.rc | build
+	$(RC) -O coff -o $@ $<
 
 build:
 	mkdir -pv $@

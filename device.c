@@ -263,6 +263,9 @@ static const wchar_t *get_drm_context_type_icd_name(uint32_t drm_context_type) {
         case VIRTIO_WDDM_DRM_CONTEXT_ASAHI:    return L"vulkan_asahi.dll";
         case VIRTIO_WDDM_DRM_CONTEXT_PANFROST: return L"vulkan_panfrost.dll";
         */
+        /* This deployment ships Mesa turnip (the vdrm/DRM WDDM backend)
+         * under the same name as the virtio Venus ICD. */
+        case VIRTIO_WDDM_DRM_CONTEXT_MSM:      return L"vulkan_virtio.dll";
         case VIRTIO_WDDM_DRM_CONTEXT_AMDGPU:   return L"vulkan_radeon.dll";
         case VIRTIO_WDDM_DRM_CONTEXT_I915:     return L"vulkan_intel.dll";
         case VIRTIO_WDDM_DRM_CONTEXT_XE:       return L"vulkan_intel.dll";
@@ -292,11 +295,33 @@ static HMODULE load_icd(const wchar_t *icd_name) {
         return FALSE;
     }
 
-    return LoadLibraryExW(umd_path, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+    char debug_path[MAX_PATH * 3];
+    int path_len = WideCharToMultiByte(CP_UTF8, 0, umd_path, -1, debug_path, sizeof(debug_path), NULL, NULL);
+    INFO("load_icd: module=%p path=%s", umd_module, path_len > 0 ? debug_path : "<convert failed>");
+
+    HMODULE icd = LoadLibraryExW(umd_path, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+    INFO("load_icd: handle=%p err=%lu", icd, GetLastError());
+    return icd;
 }
 
 HRESULT APIENTRY virtio_wddm_create_device(D3D10DDI_HADAPTER hAdapter, D3D10DDIARG_CREATEDEVICE *pArgs) {
     TRACE();
+    INFO("%s: enter", __FUNCTION__);
+
+    /* Bring-up gate: any process that creates a D3D device at boot (DWM and
+     * the shell) would otherwise drive the not-yet-debugged turnip/vdrm path
+     * and reset the guest.  Only processes launched with VIRTIO_WDDM_ALLOW_3D
+     * set (the test harness) may create a Vulkan device; everything else
+     * stays on WARP/Basic Render. */
+    char exe_path[MAX_PATH] = { 0 };
+    DWORD exe_len = GetModuleFileNameA(NULL, exe_path, sizeof(exe_path));
+    if (getenv("VIRTIO_WDDM_ALLOW_3D") == NULL) {
+        ERROR("%s: skipping Vulkan device creation (VIRTIO_WDDM_ALLOW_3D not set) exe=%s",
+              __FUNCTION__, exe_len > 0 ? exe_path : "<unknown>");
+        return E_FAIL;
+    }
+    INFO("%s: VIRTIO_WDDM_ALLOW_3D set, exe=%s", __FUNCTION__,
+         exe_len > 0 ? exe_path : "<unknown>");
     HRESULT hr = S_OK;
     VkResult res = VK_SUCCESS;
 
@@ -335,7 +360,11 @@ HRESULT APIENTRY virtio_wddm_create_device(D3D10DDI_HADAPTER hAdapter, D3D10DDIA
         device->icd = load_icd(L"vulkan_virtio.dll");
     }
 
-    ASSERT(device->icd != NULL);
+    INFO("%s: icd=%p vulkan=%p", __FUNCTION__, device->icd, device->vulkan);
+    if (device->icd == NULL) {
+        ERROR("%s: failed to load Vulkan ICD", __FUNCTION__);
+        return E_FAIL;
+    }
 
     device->callbacks = (VkD3DDDICallbacksMESA) {
         .sType = VK_STRUCTURE_TYPE_D3DDDI_CALLBACKS_MESA,
@@ -355,7 +384,10 @@ HRESULT APIENTRY virtio_wddm_create_device(D3D10DDI_HADAPTER hAdapter, D3D10DDIA
         .flags = 0,
         .pfnGetInstanceProcAddr = (PFN_vkGetInstanceProcAddrLUNARG) GetProcAddress(device->icd, "vk_icdGetInstanceProcAddr"),
     };
-    ASSERT(driver_info.pfnGetInstanceProcAddr != NULL);
+    if (driver_info.pfnGetInstanceProcAddr == NULL) {
+        ERROR("%s: ICD has no vk_icdGetInstanceProcAddr", __FUNCTION__);
+        return E_FAIL;
+    }
 
     VkDirectDriverLoadingListLUNARG loading_list = {
         .sType = VK_STRUCTURE_TYPE_DIRECT_DRIVER_LOADING_LIST_LUNARG,
@@ -552,6 +584,9 @@ HRESULT APIENTRY virtio_wddm_create_device(D3D10DDI_HADAPTER hAdapter, D3D10DDIA
     VK_DEVICE_FUNCTION_LIST
 #undef X
 
+    device->vk_GetSemaphoreWin32HandleKHR =
+        (PFN_vkGetSemaphoreWin32HandleKHR) vk_GetDeviceProcAddr(device->vk, "vkGetSemaphoreWin32HandleKHR");
+
     hr = ID3D11Device5_CreateFence(device->base.pDev5, 0, D3D11_FENCE_FLAG_SHARED, &IID_ID3D11Fence, (void **) &device->base.pPresentFence);
     if (FAILED(hr)) {
         ERROR("Failed to create D3D11 fence: 0x%x", hr);
@@ -562,19 +597,23 @@ HRESULT APIENTRY virtio_wddm_create_device(D3D10DDI_HADAPTER hAdapter, D3D10DDIA
     device->present.semaphore = DXVK_ID3D11Fence_GetVkSemaphore(device->base.pPresentFence);
     ASSERT(device->present.semaphore != VK_NULL_HANDLE);
 
-    HANDLE present_fence = NULL;
-    VkSemaphoreGetWin32HandleInfoKHR get_handle_info = {
-        .sType = VK_STRUCTURE_TYPE_SEMAPHORE_GET_WIN32_HANDLE_INFO_KHR,
-        .semaphore = device->present.semaphore,
-        .handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_D3D11_FENCE_BIT,
-    };
-    res = device->vk_GetSemaphoreWin32HandleKHR(device->vk, &get_handle_info, &present_fence);
-    if (res != VK_SUCCESS) {
-        ERROR("Failed to get present semaphore handle: %s", vk_result_to_str(res));
-        return E_FAIL;
+    if (device->vk_GetSemaphoreWin32HandleKHR != NULL) {
+        HANDLE present_fence = NULL;
+        VkSemaphoreGetWin32HandleInfoKHR get_handle_info = {
+            .sType = VK_STRUCTURE_TYPE_SEMAPHORE_GET_WIN32_HANDLE_INFO_KHR,
+            .semaphore = device->present.semaphore,
+            .handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_D3D11_FENCE_BIT,
+        };
+        res = device->vk_GetSemaphoreWin32HandleKHR(device->vk, &get_handle_info, &present_fence);
+        if (res != VK_SUCCESS) {
+            ERROR("Failed to export present fence: %s", vk_result_to_str(res));
+            return E_FAIL;
+        }
+        device->present.fence = (D3DKMT_HANDLE) (intptr_t) present_fence;
+    } else {
+        ERROR("%s: ICD has no vkGetSemaphoreWin32HandleKHR; present fence disabled", __FUNCTION__);
+        device->present.fence = 0;
     }
-
-    device->present.fence = (D3DKMT_HANDLE) (intptr_t) present_fence;
     //INFO("%s: Present monitored fence = %x", __FUNCTION__, device->present.fence);
 
     hr = create_present_context(device);
